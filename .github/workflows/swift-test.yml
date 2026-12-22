@@ -16,6 +16,7 @@ permissions:
 jobs:
   test:
     runs-on: macos-26
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -35,10 +36,20 @@ jobs:
 
   release-tooling:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.ref }}
+      - name: Every workflow job has a timeout
+        run: |
+          ruby -ryaml -e '
+            missing = Dir[".github/workflows/*.{yml,yaml}"].flat_map do |file|
+              jobs = YAML.load_file(file, aliases: true)["jobs"] || {}
+              jobs.reject { |_, job| job["uses"] || job["timeout-minutes"] }.keys.map { |name| "#{file}: #{name}" }
+            end
+            abort("Add timeout-minutes to these jobs:\n" + missing.join("\n")) unless missing.empty?
+          '
       - uses: ruby/setup-ruby@de492cf36cbab201753d720ce4f4e336cd688c94 # v1
         with:
           ruby-version: "3.3"
